@@ -114,6 +114,12 @@ def create_web_app(
         dest.write_bytes(content)
         return str(dest)
 
+    # ─── Healthcheck ─────────────────────────────────────────────────────────
+
+    @app.get("/health")
+    async def healthcheck():
+        return {"status": "ok", "service": "uma-mens-fashion"}
+
     # ─── Auth ────────────────────────────────────────────────────────────────
 
     @app.get("/login", response_class=HTMLResponse)

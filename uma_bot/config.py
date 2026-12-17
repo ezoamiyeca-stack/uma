@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import List
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -56,6 +57,26 @@ class Settings(BaseSettings):
 
     # Logging
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, v: object) -> str:
+        url = "" if v is None else str(v).strip()
+        if url.startswith("postgres://"):
+            return "postgresql+asyncpg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://") and "+asyncpg" not in url:
+            return "postgresql+asyncpg://" + url[len("postgresql://") :]
+        return url
+
+    @model_validator(mode="after")
+    def _apply_platform_port(self) -> "Settings":
+        # Railway and cloud hosts inject PORT dynamically
+        platform_port = os.getenv("PORT")
+        if platform_port and platform_port.isdigit() and "WEB_ADMIN_PORT" not in os.environ:
+            self.web_admin_port = int(platform_port)
+        if os.getenv("RAILWAY_ENVIRONMENT") and "WEB_ADMIN_HOST" not in os.environ:
+            self.web_admin_host = "0.0.0.0"
+        return self
 
     @field_validator("owner_ids_raw", mode="before")
     @classmethod
