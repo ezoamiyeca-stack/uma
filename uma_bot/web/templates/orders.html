@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Управление заказами</h1>
+  <form method="get" action="/orders" style="display:flex;gap:8px;">
+    <input name="q" value="{{ q or '' }}" placeholder="Поиск по номеру UMA-..." />
+    <button type="submit" class="btn btn-primary btn-sm">Найти</button>
+  </form>
+</div>
+
+<div class="card">
+  {% if orders %}
+  <table>
+    <thead><tr><th>Номер</th><th>Дата</th><th>Покупатель</th><th>Доставка / Оплата</th><th>Состав</th><th>Сумма</th><th>Статус</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+      <tr>
+        <td><strong>#{{ o.order_number }}</strong></td>
+        <td>{{ o.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+        <td>{{ o.customer_name }}<br/><small>{{ o.customer_phone }}</small></td>
+        <td>{{ o.city_name }}, {{ o.delivery_address }}<br/><small>{{ o.delivery_method_name }} · {{ o.payment_method_name }}</small></td>
+        <td>
+          {% for i in o.items %}
+          <div>{{ i.product_name }} ({{ i.size }}/{{ i.color }}) × {{ i.quantity }}</div>
+          {% endfor %}
+        </td>
+        <td><strong>{{ "{:,.0f}".format(o.total_amount).replace(",", " ") }} {{ currency }}</strong></td>
+        <td>
+          <form method="post" action="/orders/{{ o.id }}/status" style="display:flex;gap:6px;">
+            <select name="status" style="padding:6px;">
+              {% for key, lbl in status_labels.items() %}
+              <option value="{{ key }}" {{ 'selected' if o.status == key else '' }}>{{ lbl }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-accent btn-sm">Сохранить</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:var(--uma-text-muted);">Заказов пока нет.</p>
+  {% endif %}
+</div>
+{% endblock %}

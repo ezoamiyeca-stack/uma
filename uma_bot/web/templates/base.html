@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UMA Admin — {{ title or "Men's Fashion" }}</title>
+  <link rel="stylesheet" href="/static/uma.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand-mark">UMA</div>
+      <div class="brand-slogan">STYLE IS A STATEMENT.</div>
+      <nav class="nav-links">
+        <a href="/" class="{{ 'active' if active == 'dashboard' else '' }}">Аналитика и обзор</a>
+        <a href="/products" class="{{ 'active' if active == 'products' else '' }}">Товары и остатки</a>
+        <a href="/orders" class="{{ 'active' if active == 'orders' else '' }}">Заказы</a>
+        <a href="/promos" class="{{ 'active' if active == 'promos' else '' }}">Промокоды</a>
+        <a href="/size-guides" class="{{ 'active' if active == 'size_guides' else '' }}">Размерные таблицы</a>
+        <a href="/settings" class="{{ 'active' if active == 'settings' else '' }}">Доставка, оплата, инфо</a>
+        <a href="/support" class="{{ 'active' if active == 'support' else '' }}">Поддержка и рассылки</a>
+      </nav>
+      <form method="post" action="/logout" style="margin-top: 24px;">
+        <button class="btn btn-outline btn-sm" style="width: 100%;">Выйти</button>
+      </form>
+    </aside>
+    <main class="main-content">
+      {% if flash %}
+      <div class="alert">{{ flash }}</div>
+      {% endif %}
+      {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

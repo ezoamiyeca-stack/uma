@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Доставка, оплата и реквизиты магазина</h1>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Доступные города доставки</div>
+    <form method="post" action="/settings/cities/add" style="display:flex;gap:8px;margin-bottom:14px;">
+      <input name="name" required placeholder="Название города" style="flex:1;" />
+      <button type="submit" class="btn btn-primary btn-sm">Добавить</button>
+    </form>
+    <table>
+      <tbody>
+        {% for c in cities %}
+        <tr>
+          <td>{{ c.name }}</td>
+          <td style="text-align:right;">
+            <form method="post" action="/settings/cities/{{ c.id }}/delete"><button class="btn btn-danger btn-sm">Удалить</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Способы и тарифы доставки</div>
+    <form method="post" action="/settings/delivery/add" style="margin-bottom:14px;">
+      <div class="form-row">
+        <div class="form-group"><label>Название</label><input name="name" required /></div>
+        <div class="form-group"><label>Стоимость ({{ currency }})</label><input name="price" type="number" step="0.01" min="0" required /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Сроки</label><input name="estimated_days" placeholder="1–3 дня" /></div>
+        <div class="form-group"><label>Бесплатно от</label><input name="free_from_amount" type="number" step="0.01" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Сохранить способ</button>
+    </form>
+    <table>
+      <tbody>
+        {% for m in delivery_methods %}
+        <tr>
+          <td><strong>{{ m.name }}</strong> — {{ m.price }} {{ currency }} ({{ m.estimated_days or '—' }})</td>
+          <td style="text-align:right;">
+            <form method="post" action="/settings/delivery/{{ m.id }}/delete"><button class="btn btn-danger btn-sm">×</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Способы оплаты</div>
+    <form method="post" action="/settings/payment/add" style="margin-bottom:14px;">
+      <div class="form-group"><label>Название</label><input name="name" required /></div>
+      <div class="form-group"><label>Описание</label><input name="description" /></div>
+      <div class="form-group"><label>Инструкция при заказе</label><input name="instructions" /></div>
+      <button type="submit" class="btn btn-primary btn-sm">Сохранить способ</button>
+    </form>
+    <table>
+      <tbody>
+        {% for p in payment_methods %}
+        <tr>
+          <td><strong>{{ p.name }}</strong><br/><small>{{ p.description }}</small></td>
+          <td style="text-align:right;">
+            <form method="post" action="/settings/payment/{{ p.id }}/delete"><button class="btn btn-danger btn-sm">×</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Возврат, контакты, соцсети и валюта</div>
+    <form method="post" action="/settings/texts">
+      {% for key, label in setting_labels.items() %}
+      <div class="form-group">
+        <label>{{ label }}</label>
+        <textarea name="{{ key }}" rows="2">{{ settings_map.get(key, '') }}</textarea>
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-accent">Сохранить тексты</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

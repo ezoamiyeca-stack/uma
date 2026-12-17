@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Размерные таблицы (SIZE GUIDE)</h1>
+</div>
+
+<div class="card">
+  <div class="card-title">Добавить / обновить замеры категории</div>
+  <form method="post" action="/size-guides/upsert">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Категория</label>
+        <select name="category_id">
+          {% for c in categories %}
+          <option value="{{ c.id }}" {{ 'selected' if selected_category_id == c.id else '' }}>{{ c.name_ru }} ({{ c.name_en }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Размер</label>
+        <select name="size">
+          {% for sz in ['XS','S','M','L','XL','XXL'] %}<option value="{{ sz }}">{{ sz }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>Обхват груди (см)</label><input name="chest" /></div>
+      <div class="form-group"><label>Обхват талии (см)</label><input name="waist" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Обхват бёдер (см)</label><input name="hips" /></div>
+      <div class="form-group"><label>Длина изделия (см)</label><input name="garment_length" /></div>
+      <div class="form-group"><label>Длина рукава (см)</label><input name="sleeve_length" /></div>
+      <div class="form-group"><label>Плечи / внутр. шов</label><input name="shoulder_width" placeholder="Ширина плеч" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Внутренний шов (брюки/джинсы)</label><input name="inseam" /></div>
+      <div class="form-group"><label>Дополнительные замеры</label><input name="extra_notes" /></div>
+    </div>
+    <button type="submit" class="btn btn-primary">Сохранить размер</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-title">Заполненные таблицы</div>
+  {% for cat, entries in grouped %}
+  <h3 style="margin:14px 0 8px; font-size:14px;">{{ cat.name_ru }} ({{ cat.name_en }})</h3>
+  {% if entries %}
+  <table style="margin-bottom:16px;">
+    <thead><tr><th>Размер</th><th>Грудь</th><th>Талия</th><th>Бёдра</th><th>Длина</th><th>Рукав</th><th>Плечи</th><th>Шов</th></tr></thead>
+    <tbody>
+      {% for e in entries %}
+      <tr>
+        <td><strong>{{ e.size }}</strong></td>
+        <td>{{ e.chest or '—' }}</td><td>{{ e.waist or '—' }}</td><td>{{ e.hips or '—' }}</td>
+        <td>{{ e.garment_length or '—' }}</td><td>{{ e.sleeve_length or '—' }}</td>
+        <td>{{ e.shoulder_width or '—' }}</td><td>{{ e.inseam or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="font-size:13px;color:var(--uma-text-muted);margin-bottom:10px;">Не заполнено.</p>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

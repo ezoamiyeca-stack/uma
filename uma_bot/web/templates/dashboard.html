@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Аналитика UMA</h1>
+  <form method="post" action="/backup">
+    <button type="submit" class="btn btn-accent btn-sm">Создать бэкап БД</button>
+  </form>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Всего заказов</div>
+    <div class="kpi-value">{{ report.total_orders }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Общая выручка</div>
+    <div class="kpi-value">{{ "{:,.0f}".format(report.total_revenue).replace(",", " ") }} {{ currency }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Клиенты (новые за 30д)</div>
+    <div class="kpi-value">{{ report.total_customers }} <span style="font-size:14px;color:var(--uma-teal);">+{{ report.new_customers_30d }}</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Остаток на складе</div>
+    <div class="kpi-value">{{ report.total_stock_units }} шт.</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Популярные товары</div>
+    {% if report.popular_products %}
+    <table>
+      <thead><tr><th>Товар</th><th>Артикул</th><th>Продано</th><th>Выручка</th></tr></thead>
+      <tbody>
+        {% for name, sku, qty, rev in report.popular_products %}
+        <tr>
+          <td><strong>{{ name }}</strong></td>
+          <td><code>{{ sku }}</code></td>
+          <td>{{ qty }} шт.</td>
+          <td>{{ "{:,.0f}".format(rev).replace(",", " ") }} {{ currency }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--uma-text-muted);">Данные появятся после первых оформленных заказов.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">Востребованные размеры и остатки</div>
+    {% if report.top_sizes %}
+    <div style="margin-bottom:16px; display:flex; gap:8px; flex-wrap:wrap;">
+      {% for sz, qty in report.top_sizes %}
+      <span class="badge badge-teal">{{ sz }}: {{ qty }} шт.</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if report.low_stock_variants %}
+    <table>
+      <thead><tr><th>Товар</th><th>Вариант</th><th>Остаток</th></tr></thead>
+      <tbody>
+        {% for name, sku, size, color, stock in report.low_stock_variants %}
+        <tr>
+          <td>{{ name }}</td>
+          <td>{{ size }} / {{ color }}</td>
+          <td><span class="badge">{{ stock }} шт.</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--uma-text-muted);">Нет позиций с критически низким остатком.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Резервные копии базы данных</div>
+  {% if backups %}
+  <table>
+    <thead><tr><th>Файл</th><th>Размер</th><th>Создан</th></tr></thead>
+    <tbody>
+      {% for b in backups[:8] %}
+      <tr><td><code>{{ b.name }}</code></td><td>{{ b.size_kb }} КБ</td><td>{{ b.created_at }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:var(--uma-text-muted);">Резервные копии ещё не создавались.</p>
+  {% endif %}
+</div>
+{% endblock %}

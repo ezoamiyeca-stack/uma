@@ -1,0 +1,353 @@
+/* UMA — MEN'S FASHION | STYLE IS A STATEMENT.
+   Strict Brand Palette:
+   - Primary Background: #FFFFFF
+   - Brand Navy:         #142C50
+   - Accent Turquoise:   #32B8B5
+   - Secondary Surface:  #F3F5F7
+*/
+
+:root {
+  --uma-white: #FFFFFF;
+  --uma-navy: #142C50;
+  --uma-navy-hover: #0e203b;
+  --uma-teal: #32B8B5;
+  --uma-teal-hover: #289c99;
+  --uma-surface: #F3F5F7;
+  --uma-border: #E2E7ED;
+  --uma-text-muted: #5A6B82;
+  --uma-danger: #C0392B;
+  --uma-radius: 6px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--uma-surface);
+  color: var(--uma-navy);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--uma-navy);
+  text-decoration: none;
+}
+
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 248px;
+  background: var(--uma-navy);
+  color: var(--uma-white);
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: var(--uma-white);
+  margin-bottom: 4px;
+}
+
+.brand-slogan {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--uma-teal);
+  text-transform: uppercase;
+  margin-bottom: 32px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.nav-links a {
+  color: rgba(255, 255, 255, 0.82);
+  padding: 10px 14px;
+  border-radius: var(--uma-radius);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+  background: rgba(50, 184, 181, 0.16);
+  color: var(--uma-white);
+  border-left: 3px solid var(--uma-teal);
+}
+
+.main-content {
+  flex: 1;
+  padding: 32px 40px;
+  max-width: 1360px;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--uma-border);
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--uma-navy);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.kpi-card {
+  background: var(--uma-white);
+  border: 1px solid var(--uma-border);
+  border-top: 3px solid var(--uma-teal);
+  border-radius: var(--uma-radius);
+  padding: 20px;
+}
+
+.kpi-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--uma-text-muted);
+  margin-bottom: 8px;
+}
+
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--uma-navy);
+}
+
+.card {
+  background: var(--uma-white);
+  border: 1px solid var(--uma-border);
+  border-radius: var(--uma-radius);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--uma-navy);
+  margin-bottom: 16px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 24px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--uma-surface);
+  color: var(--uma-text-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--uma-border);
+}
+
+td {
+  padding: 12px;
+  border-bottom: 1px solid var(--uma-border);
+  vertical-align: middle;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--uma-text-muted);
+}
+
+input, select, textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--uma-border);
+  border-radius: var(--uma-radius);
+  font-size: 14px;
+  color: var(--uma-navy);
+  background: var(--uma-white);
+  font-family: inherit;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--uma-teal);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: var(--uma-radius);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: none;
+  transition: background 0.15s;
+}
+
+.btn-primary {
+  background: var(--uma-navy);
+  color: var(--uma-white);
+}
+
+.btn-primary:hover {
+  background: var(--uma-navy-hover);
+}
+
+.btn-accent {
+  background: var(--uma-teal);
+  color: var(--uma-white);
+}
+
+.btn-accent:hover {
+  background: var(--uma-teal-hover);
+}
+
+.btn-outline {
+  background: var(--uma-white);
+  color: var(--uma-navy);
+  border: 1px solid var(--uma-border);
+}
+
+.btn-danger {
+  background: var(--uma-danger);
+  color: var(--uma-white);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--uma-surface);
+  color: var(--uma-navy);
+}
+
+.badge-teal {
+  background: rgba(50, 184, 181, 0.16);
+  color: #1c7c7a;
+}
+
+.badge-navy {
+  background: var(--uma-navy);
+  color: var(--uma-white);
+}
+
+.alert {
+  padding: 12px 16px;
+  border-radius: var(--uma-radius);
+  margin-bottom: 18px;
+  font-size: 14px;
+  background: rgba(50, 184, 181, 0.14);
+  border-left: 3px solid var(--uma-teal);
+  color: var(--uma-navy);
+}
+
+.alert-error {
+  background: rgba(192, 57, 43, 0.1);
+  border-left-color: var(--uma-danger);
+  color: var(--uma-danger);
+}
+
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--uma-navy);
+  padding: 24px;
+}
+
+.login-box {
+  background: var(--uma-white);
+  padding: 40px 36px;
+  border-radius: var(--uma-radius);
+  width: 100%;
+  max-width: 400px;
+  border-top: 4px solid var(--uma-teal);
+}
+
+.login-box .brand-mark {
+  color: var(--uma-navy);
+  text-align: center;
+}
+
+.login-box .brand-slogan {
+  text-align: center;
+  border-bottom: 1px solid var(--uma-border);
+}
+
+.thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--uma-border);
+}

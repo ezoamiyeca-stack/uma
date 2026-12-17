@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Промокоды и скидки</h1>
+</div>
+
+<div class="card">
+  <div class="card-title">Создать промокод</div>
+  <form method="post" action="/promos/create">
+    <div class="form-row">
+      <div class="form-group"><label>Код</label><input name="code" required placeholder="UMA15" /></div>
+      <div class="form-group">
+        <label>Тип скидки</label>
+        <select name="discount_type">
+          <option value="percent">Процент (%)</option>
+          <option value="fixed">Фиксированная сумма</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Размер скидки</label><input name="discount_value" type="number" step="0.01" required /></div>
+      <div class="form-group"><label>Мин. сумма заказа</label><input name="min_order_amount" type="number" step="0.01" value="0" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Действует до (YYYY-MM-DD)</label><input name="valid_until" type="date" /></div>
+      <div class="form-group"><label>Лимит использований</label><input name="max_uses" type="number" min="1" /></div>
+      <div class="form-group"><label>Описание</label><input name="description" placeholder="Скидка на новую коллекцию" /></div>
+    </div>
+    <button type="submit" class="btn btn-primary">Создать промокод</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-title">Активные и архивные промокоды</div>
+  {% if promos %}
+  <table>
+    <thead><tr><th>Код</th><th>Скидка</th><th>Мин. заказ</th><th>Использования</th><th>Срок</th><th>Статус</th><th></th></tr></thead>
+    <tbody>
+      {% for p in promos %}
+      <tr>
+        <td><code><strong>{{ p.code }}</strong></code></td>
+        <td>{{ p.discount_value }}{{ '%' if p.discount_type == 'percent' else ' ' + currency }}</td>
+        <td>{{ p.min_order_amount }} {{ currency }}</td>
+        <td>{{ p.current_uses }} / {{ p.max_uses or '∞' }}</td>
+        <td>{{ p.valid_until.strftime('%Y-%m-%d') if p.valid_until else 'Бессрочно' }}</td>
+        <td><span class="badge {{ 'badge-teal' if p.is_active else '' }}">{{ 'Активен' if p.is_active else 'Отключён' }}</span></td>
+        <td style="display:flex;gap:6px;">
+          <form method="post" action="/promos/{{ p.id }}/toggle"><button class="btn btn-outline btn-sm">Вкл/Выкл</button></form>
+          <form method="post" action="/promos/{{ p.id }}/delete"><button class="btn btn-danger btn-sm">×</button></form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:var(--uma-text-muted);">Промокоды ещё не созданы.</p>
+  {% endif %}
+</div>
+{% endblock %}

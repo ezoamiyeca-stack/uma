@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UMA Admin — Авторизация</title>
+  <link rel="stylesheet" href="/static/uma.css" />
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-box">
+      <div class="brand-mark">UMA</div>
+      <div class="brand-slogan">STYLE IS A STATEMENT.</div>
+      {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+      <form method="post" action="/login">
+        <div class="form-group">
+          <label for="passphrase">Пароль администратора</label>
+          <input id="passphrase" name="passphrase" type="password" required autofocus placeholder="Введите ADMIN_PASSPHRASE" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">Войти в панель</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
