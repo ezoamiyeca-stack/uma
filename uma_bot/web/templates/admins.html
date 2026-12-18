@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Администраторы и доступ в Telegram (/admin)</h1>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Добавить администратора / менеджера</div>
+    <p style="font-size:13px; color:var(--uma-text-muted); margin-bottom:14px;">
+      После добавления этот пользователь сможет открыть панель управления прямо в Telegram-боте командой <code>/admin</code> (с паролем администратора) и будет получать уведомления о новых заказах и обращениях клиентов.
+      <br/>Чтобы узнать свой цифровой Telegram ID, откройте в Telegram бота <strong>@userinfobot</strong>.
+    </p>
+    <form method="post" action="/admins/add">
+      <div class="form-group">
+        <label>Telegram User ID (только цифры)</label>
+        <input name="telegram_id" type="number" required placeholder="Например: 123456789" />
+      </div>
+      <div class="form-group">
+        <label>Имя сотрудника / владельца</label>
+        <input name="full_name" required placeholder="Например: Ezoza (Владелец)" />
+      </div>
+      <div class="form-group">
+        <label>Роль</label>
+        <select name="role">
+          <option value="owner">Владелец (полный доступ + управление сотрудниками)</option>
+          <option value="manager">Менеджер (товары, заказы, поддержка)</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Добавить администратора</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Активные администраторы ({{ admins|length }})</div>
+    {% if admins %}
+    <table>
+      <thead><tr><th>Имя</th><th>Telegram ID</th><th>Роль</th><th></th></tr></thead>
+      <tbody>
+        {% for a in admins %}
+        <tr>
+          <td><strong>{{ a.full_name }}</strong></td>
+          <td><code>{{ a.telegram_id }}</code></td>
+          <td>
+            <span class="badge {{ 'badge-navy' if a.role == 'owner' else 'badge-teal' }}">
+              {{ 'Владелец' if a.role == 'owner' else 'Менеджер' }}
+            </span>
+          </td>
+          <td style="text-align:right;">
+            <form method="post" action="/admins/{{ a.telegram_id }}/delete">
+              <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--uma-text-muted);">
+      Администраторы ещё не добавлены. Добавьте свой Telegram ID в форме слева, чтобы активировать команду <code>/admin</code> и получать уведомления о заказах в Telegram.
+    </p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

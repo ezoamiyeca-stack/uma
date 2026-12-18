@@ -51,7 +51,10 @@ async def test_web_admin_auth_and_crud(db_manager: DatabaseManager, test_setting
                 "category_id": str(cat_id),
                 "sku": "UMA-WEB-01",
                 "name": "UMA Tailored Polo",
-                "price": "6500",
+                "price": "250000",
+                "colors": "Чёрный, Белый",
+                "sizes": ["M", "L"],
+                "initial_stock": "4",
                 "fabric": "100% мерсеризованный хлопок",
                 "care_instructions": "Стирка при 30°C",
                 "description": "Минималистичное поло.",
@@ -65,15 +68,30 @@ async def test_web_admin_auth_and_crud(db_manager: DatabaseManager, test_setting
             prods = await list_products(session, only_visible=False)
             assert len(prods) == 1
             assert prods[0].sku == "UMA-WEB-01"
+            assert len(prods[0].variants) == 4  # 2 colors x 2 sizes
             prod_id = prods[0].id
 
-        # 6. Add variant via Web Admin
+        # 6. Add multiple colors & sizes at once via Web Admin
         var_resp = await client.post(
             f"/products/{prod_id}/variants",
-            data={"size": "M", "color": "Тёмно-синий", "stock": "10"},
+            data={"sizes": ["XL"], "color": "Тёмно-синий, Графитовый", "stock": "10"},
             follow_redirects=False,
         )
         assert var_resp.status_code == 303
+
+        # 6b. Admins management page: list, add & remove Telegram admin
+        admins_resp = await client.get("/admins")
+        assert admins_resp.status_code == 200
+        add_adm = await client.post(
+            "/admins/add",
+            data={"telegram_id": "555777999", "full_name": "Ezoza Owner", "role": "owner"},
+            follow_redirects=False,
+        )
+        assert add_adm.status_code == 303
+        admins_after = await client.get("/admins")
+        assert "555777999" in admins_after.text
+        del_adm = await client.post("/admins/555777999/delete", follow_redirects=False)
+        assert del_adm.status_code == 303
 
         # 7. Create promo code, city, delivery method, payment method & size guide
         assert (

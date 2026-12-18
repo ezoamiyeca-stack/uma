@@ -33,19 +33,32 @@
   <div class="card">
     <div class="card-title">Размеры, цвета и остатки</div>
     <form method="post" action="/products/{{ product.id }}/variants" style="margin-bottom:18px;">
+      <div class="form-group">
+        <label>Цвета (один или несколько через запятую)</label>
+        <input id="detail-color-input" name="color" required placeholder="Тёмно-синий, Чёрный, Белый" />
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+          {% for preset in ['Чёрный', 'Белый', 'Тёмно-синий', 'Серый', 'Бежевый', 'Графитовый', 'Хаки', 'Коричневый', 'Бордовый', 'Голубой'] %}
+          <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;font-size:11px;text-transform:none;" onclick="addColorPreset('detail-color-input', '{{ preset }}')">+ {{ preset }}</button>
+          {% endfor %}
+        </div>
+      </div>
       <div class="form-row">
         <div class="form-group">
-          <label>Размер</label>
-          <select name="size">
+          <label>Размеры (можно выбрать несколько)</label>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; padding-top:6px;">
             {% for sz in ['XS','S','M','L','XL','XXL','ONE SIZE'] %}
-            <option value="{{ sz }}">{{ sz }}</option>
+            <label style="display:flex;align-items:center;gap:5px;text-transform:none;font-size:13px;">
+              <input type="checkbox" name="sizes" value="{{ sz }}" {{ 'checked' if sz == 'M' else '' }} /> {{ sz }}
+            </label>
             {% endfor %}
-          </select>
+          </div>
         </div>
-        <div class="form-group"><label>Цвет</label><input name="color" required placeholder="Тёмно-синий" /></div>
-        <div class="form-group"><label>Остаток</label><input name="stock" type="number" min="0" value="0" required /></div>
+        <div class="form-group" style="max-width:160px;">
+          <label>Остаток (шт.)</label>
+          <input name="stock" type="number" min="0" value="5" required />
+        </div>
       </div>
-      <button type="submit" class="btn btn-accent btn-sm">Добавить / обновить вариант</button>
+      <button type="submit" class="btn btn-accent btn-sm">Добавить цвета и размеры</button>
     </form>
 
     {% if product.variants %}
@@ -71,6 +84,8 @@
         {% endfor %}
       </tbody>
     </table>
+    {% else %}
+    <p style="font-size:13px;color:var(--uma-text-muted);">Пока нет ни одного цвета и размера — добавьте их выше.</p>
     {% endif %}
 
     <hr style="margin:20px 0; border:none; border-top:1px solid var(--uma-border);" />
@@ -82,4 +97,16 @@
     <p style="margin-top:8px;font-size:12px;color:var(--uma-text-muted);">Загружено фотографий: {{ product.photos|length }}</p>
   </div>
 </div>
+
+<script>
+function addColorPreset(inputId, colorName) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  const parts = el.value.split(',').map(s => s.trim()).filter(Boolean);
+  if (!parts.some(p => p.toLowerCase() === colorName.toLowerCase())) {
+    parts.push(colorName);
+    el.value = parts.join(', ');
+  }
+}
+</script>
 {% endblock %}

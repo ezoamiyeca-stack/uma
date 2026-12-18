@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from uma_bot.bot.keyboards.customer import customer_ticket_kb
 from uma_bot.config import Settings
 from uma_bot.db.base import DatabaseManager
-from uma_bot.db.models import ORDER_STATUS_LABELS, User
+from uma_bot.db.models import ORDER_STATUS_LABELS, AdminRole, AdminUser, User
 from uma_bot.services.analytics_service import build_analytics_report
 from uma_bot.services.backup_service import create_database_backup, list_backups
 from uma_bot.services.catalog_service import (
@@ -51,7 +51,9 @@ from uma_bot.services.promo_service import (
     toggle_promo_active,
 )
 from uma_bot.services.security import (
+    add_or_update_staff,
     create_web_session_token,
+    list_active_admins,
     verify_admin_passphrase,
     verify_web_session_token,
 )
@@ -225,6 +227,9 @@ def create_web_app(
         name: str = Form(...),
         price: str = Form(...),
         discount_price: str = Form(""),
+        colors: str = Form(""),
+        sizes: list[str] = Form(default=[]),
+        initial_stock: int = Form(0),
         fabric: str = Form(""),
         care_instructions: str = Form(""),
         description: str = Form(""),
@@ -237,6 +242,13 @@ def create_web_app(
             return _redirect_login()
         try:
             saved_photo = await _save_uploaded_photo(photo)
+            color_list = [c.strip() for c in colors.split(",") if c.strip()]
+            size_list = [s.strip().upper() for s in sizes if s.strip()]
+            if color_list and not size_list:
+                size_list = ["ONE SIZE"]
+            if size_list and not color_list:
+                color_list = ["Базовый"]
+
             async with db_manager.session() as session:
                 prod = await create_product(
                     session,
@@ -254,6 +266,9 @@ def create_web_app(
                 )
                 if saved_photo:
                     await add_product_photo(session, prod.id, local_path=saved_photo)
+                for c_name in color_list:
+                    for sz in size_list:
+                        await upsert_variant(session, prod.id, sz, c_name, max(0, initial_stock))
             return RedirectResponse(url=f"/products/{prod.id}?flash=Товар+создан", status_code=303)
         except Exception as exc:
             return RedirectResponse(url=f"/products?error={exc}", status_code=303)
@@ -329,20 +344,32 @@ def create_web_app(
     async def product_add_variant(
         request: Request,
         product_id: int,
-        size: str = Form(...),
+        size: Optional[str] = Form(None),
+        sizes: list[str] = Form(default=[]),
         color: str = Form(...),
         stock: int = Form(...),
     ):
         if not _is_authenticated(request):
             return _redirect_login()
         try:
+            color_list = [c.strip() for c in color.split(",") if c.strip()]
+            size_list = [s.strip().upper() for s in sizes if s.strip()]
+            if not size_list and size and size.strip():
+                size_list = [size.strip().upper()]
+            if not size_list:
+                size_list = ["ONE SIZE"]
+            if not color_list:
+                raise ValueError("Укажите хотя бы один цвет.")
+
             async with db_manager.session() as session:
-                variant, notify_ids = await upsert_variant(session, product_id, size, color, stock)
                 product = await get_product(session, product_id, include_hidden=True)
                 currency = await _get_currency(session)
-                if notify_ids and product:
-                    await notify_back_in_stock(bot, notify_ids, product, variant, currency)
-            return RedirectResponse(url=f"/products/{product_id}?flash=Вариант+сохранён", status_code=303)
+                for c_name in color_list:
+                    for sz in size_list:
+                        variant, notify_ids = await upsert_variant(session, product_id, sz, c_name, stock)
+                        if notify_ids and product:
+                            await notify_back_in_stock(bot, notify_ids, product, variant, currency)
+            return RedirectResponse(url=f"/products/{product_id}?flash=Цвета+и+размеры+сохранены", status_code=303)
         except Exception as exc:
             return RedirectResponse(url=f"/products/{product_id}?error={exc}", status_code=303)
 
@@ -741,5 +768,55 @@ def create_web_app(
             url=f"/support?flash=Рассылка+выполнена+(получателей:+{log.recipients_count})",
             status_code=303,
         )
+
+    # ─── Admins Management ───────────────────────────────────────────────────
+
+    @app.get("/admins", response_class=HTMLResponse)
+    async def admins_page(request: Request, flash: str = "", error: str = ""):
+        if not _is_authenticated(request):
+            return _redirect_login()
+        async with db_manager.session() as session:
+            admins = await list_active_admins(session)
+        return templates.TemplateResponse(
+            request,
+            "admins.html",
+            {
+                "title": "Администраторы",
+                "active": "admins",
+                "admins": admins,
+                "flash": flash,
+                "error": error,
+            },
+        )
+
+    @app.post("/admins/add")
+    async def admins_add(
+        request: Request,
+        telegram_id: int = Form(...),
+        full_name: str = Form(...),
+        role: str = Form(AdminRole.OWNER.value),
+    ):
+        if not _is_authenticated(request):
+            return _redirect_login()
+        try:
+            async with db_manager.session() as session:
+                await add_or_update_staff(session, telegram_id, full_name, role=role)
+            return RedirectResponse(url="/admins?flash=Администратор+добавлен", status_code=303)
+        except Exception as exc:
+            return RedirectResponse(url=f"/admins?error={exc}", status_code=303)
+
+    @app.post("/admins/{telegram_id}/delete")
+    async def admins_delete(request: Request, telegram_id: int):
+        if not _is_authenticated(request):
+            return _redirect_login()
+        async with db_manager.session() as session:
+            admin = await session.scalar(
+                select(AdminUser).where(AdminUser.telegram_id == telegram_id)
+            )
+            if admin is not None:
+                admin.is_active = False
+                admin.last_auth_at = None
+                await session.flush()
+        return RedirectResponse(url="/admins?flash=Администратор+удалён", status_code=303)
 
     return app
