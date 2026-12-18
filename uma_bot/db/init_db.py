@@ -10,13 +10,14 @@ the store owner/administrator via the Telegram Admin Panel or Web Admin Panel.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Iterable
 
 from sqlalchemy import inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from uma_bot.db.base import Base, DatabaseManager
-from uma_bot.db.models import AdminRole, AdminUser, Category
+from uma_bot.db.models import AdminRole, AdminUser, Category, ProductPhoto
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,26 @@ def _apply_safe_column_migrations(sync_conn) -> None:
             sync_conn.execute(text("ALTER TABLE product_photos ADD COLUMN content_type VARCHAR(64)"))
 
 
+async def _cleanup_orphaned_photos(session: AsyncSession) -> None:
+    """Remove stale photo records that have neither DB bytes, Telegram file_id, nor existing local file."""
+    rows = (
+        await session.scalars(
+            select(ProductPhoto).where(
+                ProductPhoto.image_data.is_(None),
+                ProductPhoto.telegram_file_id.is_(None),
+            )
+        )
+    ).all()
+    removed = 0
+    for ph in rows:
+        if not ph.local_path or not Path(ph.local_path).exists():
+            await session.delete(ph)
+            removed += 1
+    if removed:
+        await session.flush()
+        logger.info("Cleaned up %d orphaned pre-migration product_photos rows.", removed)
+
+
 async def initialize_database(db_manager: DatabaseManager, owner_ids: Iterable[int] = ()) -> None:
     """Create all tables and ensure structural categories & owners exist."""
     async with db_manager.engine.begin() as conn:
@@ -91,5 +112,6 @@ async def initialize_database(db_manager: DatabaseManager, owner_ids: Iterable[i
 
     async with db_manager.session() as session:
         await seed_structural_data(session, owner_ids=owner_ids)
+        await _cleanup_orphaned_photos(session)
 
     logger.info("UMA database initialized successfully (structural schema ready).")

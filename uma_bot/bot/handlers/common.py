@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Optional
 
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import BufferedInputFile, CallbackQuery, FSInputFile, InlineKeyboardMarkup, Message
+
+
+def _safe_caption(caption: str, limit: int = 1024) -> str:
+    if len(caption) <= limit:
+        return caption
+    plain = re.sub(r"<[^>]+>", "", caption)
+    return plain[: limit - 3] + "..."
 
 
 async def render_text(
@@ -63,6 +71,7 @@ async def render_photo_card(
     if photo_input is None:
         return await render_text(target, caption, reply_markup=reply_markup)
 
+    safe_cap = _safe_caption(caption)
     if isinstance(target, CallbackQuery) and target.message:
         try:
             await target.message.delete()
@@ -70,7 +79,7 @@ async def render_photo_card(
             pass
         return await target.message.answer_photo(
             photo=photo_input,
-            caption=caption[:1024],
+            caption=safe_cap,
             parse_mode="HTML",
             reply_markup=reply_markup,
         )
@@ -78,7 +87,7 @@ async def render_photo_card(
     if isinstance(target, Message):
         return await target.answer_photo(
             photo=photo_input,
-            caption=caption[:1024],
+            caption=safe_cap,
             parse_mode="HTML",
             reply_markup=reply_markup,
         )
@@ -86,7 +95,7 @@ async def render_photo_card(
     return await target.bot.send_photo(  # type: ignore[union-attr]
         chat_id=target.from_user.id,
         photo=photo_input,
-        caption=caption[:1024],
+        caption=safe_cap,
         parse_mode="HTML",
         reply_markup=reply_markup,
     )

@@ -128,8 +128,20 @@ def product_card_kb(
     selected_color: Optional[str] = None,
     photo_idx: int = 0,
     source: str = "catalog",
+    carousel_idx: Optional[int] = None,
+    carousel_total: int = 0,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+
+    # Carousel navigation across products in category / New / Bestsellers / Sale
+    if carousel_idx is not None and carousel_total > 1:
+        prev_item = (carousel_idx - 1) % carousel_total
+        next_item = (carousel_idx + 1) % carousel_total
+        builder.row(
+            InlineKeyboardButton(text="⬅️ Пред. модель", callback_data=f"browse:{source}:{prev_item}"),
+            InlineKeyboardButton(text=f"{carousel_idx + 1} / {carousel_total}", callback_data="noop"),
+            InlineKeyboardButton(text="След. модель ➡️", callback_data=f"browse:{source}:{next_item}"),
+        )
 
     # Gallery navigation if multiple photos
     if len(product.photos) > 1:
@@ -204,10 +216,14 @@ def product_card_kb(
 
     back_cb = "menu:catalog"
     if source.startswith("cat_"):
-        cat_id = source.split("_", 1)[1]
-        back_cb = f"cat:view:{cat_id}:0"
+        back_cb = "menu:catalog"
     elif source in ("new", "bestsellers", "sale", "favorites"):
         back_cb = f"menu:{source}"
+
+    if carousel_total > 1:
+        builder.row(
+            InlineKeyboardButton(text="📋 Все модели списком", callback_data=f"list:{source}:0")
+        )
 
     builder.row(
         InlineKeyboardButton(text="◀️ Назад", callback_data=back_cb),

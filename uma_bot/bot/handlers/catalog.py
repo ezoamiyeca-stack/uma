@@ -93,6 +93,8 @@ async def _render_product_card_view(
     product_id: int,
     photo_idx: int = 0,
     source: str = "catalog",
+    carousel_idx: int | None = None,
+    carousel_total: int = 0,
 ) -> None:
     product = await get_product(session, product_id)
     if product is None:
@@ -133,6 +135,8 @@ async def _render_product_card_view(
         selected_color=selected_color,
         photo_idx=safe_idx,
         source=source,
+        carousel_idx=carousel_idx,
+        carousel_total=carousel_total,
     )
 
     photo = product.photos[safe_idx] if product.photos else None
@@ -149,6 +153,57 @@ async def _render_product_card_view(
         await session.flush()
 
 
+async def _browse_section_photo_cards(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext,
+    db_user: User,
+    currency: str,
+    *,
+    source: str,
+    item_idx: int,
+    title: str,
+    category_id: int | None = None,
+    only_new: bool = False,
+    only_bestsellers: bool = False,
+    only_sale: bool = False,
+) -> None:
+    """Open a section directly as a photo-card carousel so shoppers immediately see product photos."""
+    items = await list_products(
+        session,
+        category_id=category_id,
+        only_visible=True,
+        only_new=only_new,
+        only_bestsellers=only_bestsellers,
+        only_sale=only_sale,
+        limit=100,
+        offset=0,
+    )
+    if not items:
+        await render_text(
+            callback,
+            f"<b>{title}</b>\n━━━━━━━━━━━━━━━━━━\n"
+            f"В данном разделе пока нет опубликованных моделей.\n\n"
+            f"Следите за обновлениями коллекции UMA.",
+            reply_markup=product_list_kb([], source=source, page=0, has_next=False, currency=currency),
+        )
+        return
+
+    safe_idx = item_idx % len(items)
+    await _render_product_card_view(
+        callback,
+        session,
+        state,
+        db_user,
+        currency,
+        items[safe_idx].id,
+        photo_idx=0,
+        source=source,
+        carousel_idx=safe_idx,
+        carousel_total=len(items),
+    )
+
+
 @router.callback_query(F.data == "menu:catalog")
 async def cb_catalog(callback: CallbackQuery, session: AsyncSession) -> None:
     cats = await list_categories(session, only_active=True)
@@ -162,19 +217,27 @@ async def cb_catalog(callback: CallbackQuery, session: AsyncSession) -> None:
 
 
 @router.callback_query(F.data.startswith("cat:view:"))
-async def cb_category_view(callback: CallbackQuery, session: AsyncSession, currency: str) -> None:
-    _, _, cat_id_s, page_s = callback.data.split(":")
-    cat_id, page = int(cat_id_s), int(page_s)
+async def cb_category_view(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext,
+    db_user: User,
+    currency: str,
+) -> None:
+    _, _, cat_id_s, idx_s = callback.data.split(":")
+    cat_id, idx = int(cat_id_s), int(idx_s)
     cat = await get_category(session, cat_id)
     if cat is None:
         await callback.answer("Категория не найдена.", show_alert=True)
         return
-    await _show_product_list(
+    await _browse_section_photo_cards(
         callback,
         session,
+        state,
+        db_user,
         currency,
         source=f"cat_{cat_id}",
-        page=page,
+        item_idx=idx,
         title=f"🛍 {cat.name_ru.upper()} ({cat.name_en})",
         category_id=cat_id,
     )
@@ -182,21 +245,43 @@ async def cb_category_view(callback: CallbackQuery, session: AsyncSession, curre
 
 
 @router.callback_query(F.data == "menu:new")
-async def cb_new_arrivals(callback: CallbackQuery, session: AsyncSession, currency: str) -> None:
-    await _show_product_list(
-        callback, session, currency, source="new", page=0, title="🆕 НОВИНКИ UMA", only_new=True
+async def cb_new_arrivals(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext,
+    db_user: User,
+    currency: str,
+) -> None:
+    await _browse_section_photo_cards(
+        callback,
+        session,
+        state,
+        db_user,
+        currency,
+        source="new",
+        item_idx=0,
+        title="🆕 НОВИНКИ UMA",
+        only_new=True,
     )
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu:bestsellers")
-async def cb_bestsellers(callback: CallbackQuery, session: AsyncSession, currency: str) -> None:
-    await _show_product_list(
+async def cb_bestsellers(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext,
+    db_user: User,
+    currency: str,
+) -> None:
+    await _browse_section_photo_cards(
         callback,
         session,
+        state,
+        db_user,
         currency,
         source="bestsellers",
-        page=0,
+        item_idx=0,
         title="🔥 БЕСТСЕЛЛЕРЫ UMA",
         only_bestsellers=True,
     )
@@ -204,10 +289,56 @@ async def cb_bestsellers(callback: CallbackQuery, session: AsyncSession, currenc
 
 
 @router.callback_query(F.data == "menu:sale")
-async def cb_sale(callback: CallbackQuery, session: AsyncSession, currency: str) -> None:
-    await _show_product_list(
-        callback, session, currency, source="sale", page=0, title="🏷 РАСПРОДАЖА UMA", only_sale=True
+async def cb_sale(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext,
+    db_user: User,
+    currency: str,
+) -> None:
+    await _browse_section_photo_cards(
+        callback,
+        session,
+        state,
+        db_user,
+        currency,
+        source="sale",
+        item_idx=0,
+        title="🏷 РАСПРОДАЖА UMA",
+        only_sale=True,
     )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("browse:"))
+async def cb_browse_carousel(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext,
+    db_user: User,
+    currency: str,
+) -> None:
+    _, source, idx_s = callback.data.split(":")
+    idx = int(idx_s)
+    if source.startswith("cat_"):
+        cat_id = int(source.split("_", 1)[1])
+        cat = await get_category(session, cat_id)
+        title = f"🛍 {cat.name_ru.upper()}" if cat else "🛍 КАТАЛОГ"
+        await _browse_section_photo_cards(
+            callback, session, state, db_user, currency, source=source, item_idx=idx, title=title, category_id=cat_id
+        )
+    elif source == "new":
+        await _browse_section_photo_cards(
+            callback, session, state, db_user, currency, source=source, item_idx=idx, title="🆕 НОВИНКИ UMA", only_new=True
+        )
+    elif source == "bestsellers":
+        await _browse_section_photo_cards(
+            callback, session, state, db_user, currency, source=source, item_idx=idx, title="🔥 БЕСТСЕЛЛЕРЫ UMA", only_bestsellers=True
+        )
+    elif source == "sale":
+        await _browse_section_photo_cards(
+            callback, session, state, db_user, currency, source=source, item_idx=idx, title="🏷 РАСПРОДАЖА UMA", only_sale=True
+        )
     await callback.answer()
 
 

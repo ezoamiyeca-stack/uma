@@ -7,7 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from uma_bot.bot.handlers.common import render_text
+from uma_bot.bot.handlers.common import render_photo_card, render_text
 from uma_bot.bot.keyboards.customer import favorites_kb, product_card_kb
 from uma_bot.bot.utils.formatting import format_product_card
 from uma_bot.db.models import User
@@ -94,12 +94,16 @@ async def cb_favorites_move_to_cart(
         )
         return
 
-    # Multiple variants available -> open product card so customer picks exact size & color
+    # Multiple variants available -> open product card WITH photo so customer picks exact size & color
     caption = format_product_card(product, currency)
     kb = product_card_kb(product, is_fav=True, source="favorites")
-    await render_text(
+    photo = product.photos[0] if product.photos else None
+    await render_photo_card(
         callback,
-        f"Выберите размер и цвет для добавления в корзину:\n\n{caption}",
+        caption=f"Выберите размер и цвет для добавления в корзину:\n\n{caption}",
         reply_markup=kb,
+        telegram_file_id=photo.telegram_file_id if photo else None,
+        local_path=photo.local_path if photo else None,
+        image_data=photo.image_data if photo else None,
     )
     await callback.answer("Выберите размер и цвет")

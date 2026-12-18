@@ -16,7 +16,7 @@ from uma_bot.bot.handlers import register_all_routers
 from uma_bot.bot.middlewares import DatabaseSessionMiddleware
 from uma_bot.config import Settings
 from uma_bot.db.base import DatabaseManager
-from uma_bot.services.catalog_service import create_product, get_category_by_slug, upsert_variant
+from uma_bot.services.catalog_service import add_product_photo, create_product, get_category_by_slug, upsert_variant
 from uma_bot.services.order_service import list_all_orders
 from uma_bot.services.store_service import add_city, upsert_delivery_method, upsert_payment_method
 
@@ -97,6 +97,7 @@ async def test_telegram_bot_full_user_journey(
             is_new=True,
         )
         await upsert_variant(session, prod.id, "L", "Тёмно-синий", stock=5)
+        await add_product_photo(session, prod.id, image_data=b"\xff\xd8\xff\xe0FAKEJPEG", content_type="image/jpeg")
         city = await add_city(session, "Санкт-Петербург")
         deliv = await upsert_delivery_method(session, name="СДЭК", price=Decimal("400"), estimated_days="2–3 дня")
         pay = await upsert_payment_method(session, name="Картой при получении")
@@ -122,11 +123,14 @@ async def test_telegram_bot_full_user_journey(
     await dp.feed_update(bot, _make_cb_update(uid, buyer_id, "menu:main"))
     uid += 1
 
-    # 3. Open Catalog -> Category -> Product Card
+    # 3. Open Catalog -> Category (immediately sends Product Photo Card via SendPhoto!)
     await dp.feed_update(bot, _make_cb_update(uid, buyer_id, "menu:catalog"))
     uid += 1
+    photo_calls_before = sum(1 for name, _ in bot.calls if name == "SendPhoto")
     await dp.feed_update(bot, _make_cb_update(uid, buyer_id, f"cat:view:{cat.id}:0"))
     uid += 1
+    photo_calls_after = sum(1 for name, _ in bot.calls if name == "SendPhoto")
+    assert photo_calls_after > photo_calls_before, "Expected Telegram SendPhoto when opening category with DB photo!"
     await dp.feed_update(bot, _make_cb_update(uid, buyer_id, f"prod:view:{prod.id}:0:cat_{cat.id}"))
     uid += 1
 
