@@ -35,8 +35,8 @@ class Settings(BaseSettings):
     )
 
     # Store localization
-    currency_symbol: str = Field(default="₽", alias="CURRENCY_SYMBOL")
-    currency_code: str = Field(default="RUB", alias="CURRENCY_CODE")
+    currency_symbol: str = Field(default="сум", alias="CURRENCY_SYMBOL")
+    currency_code: str = Field(default="UZS", alias="CURRENCY_CODE")
     timezone: str = Field(default="UTC", alias="TIMEZONE")
 
     # Scheduler / Automation
