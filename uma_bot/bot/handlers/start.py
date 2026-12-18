@@ -3,25 +3,56 @@
 from __future__ import annotations
 
 from aiogram import F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from uma_bot.bot.handlers.common import render_text
-from uma_bot.bot.keyboards.customer import main_menu_kb, welcome_kb
-from uma_bot.bot.utils.formatting import MAIN_MENU_HEADER, WELCOME_TEXT
+from uma_bot.bot.handlers.common import render_photo_card, render_text
+from uma_bot.bot.keyboards.customer import main_menu_kb, product_card_kb, welcome_kb
+from uma_bot.bot.utils.formatting import MAIN_MENU_HEADER, WELCOME_TEXT, format_product_card
 from uma_bot.config import Settings
 from uma_bot.db.models import User, utcnow
 from uma_bot.services.branding_service import ensure_welcome_banner
 from uma_bot.services.cart_service import get_cart_summary
+from uma_bot.services.catalog_service import get_product, is_favorite
 
 router = Router(name="start")
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message, state: FSMContext, settings: Settings) -> None:
+async def cmd_start(
+    message: Message,
+    command: CommandObject,
+    state: FSMContext,
+    session: AsyncSession,
+    db_user: User,
+    settings: Settings,
+    currency: str,
+) -> None:
     await state.clear()
+    args = (command.args or "").strip() if command else ""
+    if args.startswith("prod_") and args[5:].isdigit():
+        product_id = int(args[5:])
+        product = await get_product(session, product_id)
+        if product is not None:
+            fav = await is_favorite(session, db_user.id, product.id)
+            photo = product.photos[0] if product.photos else None
+            caption = format_product_card(product, currency, photo_index=0)
+            kb = product_card_kb(product, is_fav=fav, photo_idx=0, source="catalog")
+            sent = await render_photo_card(
+                message,
+                caption=caption,
+                reply_markup=kb,
+                telegram_file_id=photo.telegram_file_id if photo else None,
+                local_path=photo.local_path if photo else None,
+                image_data=photo.image_data if photo else None,
+            )
+            if photo is not None and not photo.telegram_file_id and sent.photo:
+                photo.telegram_file_id = sent.photo[-1].file_id
+                await session.flush()
+            return
+
     try:
         banner = ensure_welcome_banner(settings.media_dir / "brand")
         await message.answer_photo(

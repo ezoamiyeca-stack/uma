@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UMA — Men's Fashion | STYLE IS A STATEMENT.</title>
+  <link rel="stylesheet" href="/static/uma.css" />
+  <style>
+    body { background: var(--uma-white); color: var(--uma-navy); }
+    .shop-nav {
+      background: var(--uma-navy);
+      color: var(--uma-white);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .shop-brand { font-size: 24px; font-weight: 800; letter-spacing: 0.28em; color: var(--uma-white); }
+    .shop-sub { font-size: 10px; letter-spacing: 0.18em; color: var(--uma-teal); text-transform: uppercase; }
+    .shop-container { max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; }
+    .cat-bar {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 28px; padding-bottom: 16px; border-bottom: 1px solid var(--uma-border);
+    }
+    .cat-pill {
+      padding: 8px 14px; border-radius: 4px; font-size: 13px; font-weight: 600;
+      border: 1px solid var(--uma-border); background: var(--uma-white); color: var(--uma-navy);
+      transition: all 0.15s;
+    }
+    .cat-pill:hover, .cat-pill.active {
+      background: var(--uma-navy); color: var(--uma-white); border-color: var(--uma-navy);
+    }
+    .cat-pill.accent.active {
+      background: var(--uma-teal); border-color: var(--uma-teal);
+    }
+    .prod-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 24px;
+    }
+    .prod-card {
+      background: var(--uma-white);
+      border: 1px solid var(--uma-border);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .prod-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(20, 44, 80, 0.08); }
+    .prod-media {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: var(--uma-surface);
+      overflow: hidden;
+    }
+    .prod-media img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .prod-placeholder {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      flex-direction: column; color: var(--uma-text-muted); font-size: 12px; letter-spacing: 0.14em;
+    }
+    .prod-badges {
+      position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .prod-body { padding: 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .prod-cat { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--uma-text-muted); }
+    .prod-name { font-size: 16px; font-weight: 700; color: var(--uma-navy); }
+    .prod-meta { font-size: 12px; color: var(--uma-text-muted); }
+    .prod-price { margin-top: auto; padding-top: 8px; font-size: 16px; font-weight: 700; color: var(--uma-navy); }
+    .prod-price s { font-weight: 400; font-size: 13px; color: var(--uma-text-muted); margin-left: 6px; }
+  </style>
+</head>
+<body>
+  <header class="shop-nav">
+    <a href="/shop">
+      <div class="shop-brand">UMA</div>
+      <div class="shop-sub">STYLE IS A STATEMENT.</div>
+    </a>
+    <div style="display:flex; gap:10px; align-items:center;">
+      {% if bot_username %}
+      <a href="https://t.me/{{ bot_username }}" target="_blank" class="btn btn-accent btn-sm">Открыть в Telegram</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="shop-container">
+    <div class="cat-bar">
+      <a href="/shop" class="cat-pill {{ 'active' if not active_cat and not active_filter else '' }}">Вся коллекция</a>
+      <a href="/shop?filter=new" class="cat-pill accent {{ 'active' if active_filter == 'new' else '' }}">Новинки</a>
+      <a href="/shop?filter=bestsellers" class="cat-pill accent {{ 'active' if active_filter == 'bestsellers' else '' }}">Бестселлеры</a>
+      <a href="/shop?filter=sale" class="cat-pill accent {{ 'active' if active_filter == 'sale' else '' }}">Распродажа</a>
+      {% for c in categories %}
+      <a href="/shop?category={{ c.id }}" class="cat-pill {{ 'active' if active_cat == c.id else '' }}">{{ c.name_ru }}</a>
+      {% endfor %}
+    </div>
+
+    {% if products %}
+    <div class="prod-grid">
+      {% for p in products %}
+      {% set active_vars = p.variants | selectattr('is_active') | list %}
+      {% set uniq_colors = active_vars | map(attribute='color') | unique | list %}
+      {% set uniq_sizes = active_vars | selectattr('stock', 'gt', 0) | map(attribute='size') | unique | list %}
+      <a href="/shop/product/{{ p.id }}" class="prod-card">
+        <div class="prod-media">
+          {% if p.photos %}
+          <img src="/photos/{{ p.photos[0].id }}" alt="{{ p.name }}" loading="lazy" />
+          {% else %}
+          <div class="prod-placeholder">
+            <strong style="font-size:20px; color:var(--uma-navy);">UMA</strong>
+            <span>ФОТО ГОТОВИТСЯ</span>
+          </div>
+          {% endif %}
+          <div class="prod-badges">
+            {% if p.is_new %}<span class="badge badge-navy">NEW</span>{% endif %}
+            {% if p.is_bestseller %}<span class="badge badge-teal">HIT</span>{% endif %}
+            {% if p.has_discount %}<span class="badge" style="background:var(--uma-teal);color:#fff;">-{{ p.discount_percent }}%</span>{% endif %}
+          </div>
+        </div>
+        <div class="prod-body">
+          <div class="prod-cat">{{ p.category.name_ru if p.category else 'UMA' }} · {{ p.sku }}</div>
+          <div class="prod-name">{{ p.name }}</div>
+          {% if uniq_colors %}
+          <div class="prod-meta">Цвета: {{ uniq_colors | join(', ') }}</div>
+          {% endif %}
+          {% if uniq_sizes %}
+          <div class="prod-meta">Размеры: {{ uniq_sizes | join(', ') }}</div>
+          {% endif %}
+          <div class="prod-price">
+            {% if p.has_discount %}
+            {{ "{:,.0f}".format(p.discount_price).replace(",", " ") }} {{ currency }}
+            <s>{{ "{:,.0f}".format(p.price).replace(",", " ") }} {{ currency }}</s>
+            {% else %}
+            {{ "{:,.0f}".format(p.price).replace(",", " ") }} {{ currency }}
+            {% endif %}
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center; padding:48px 24px;">
+      <h2 style="margin-bottom:8px;">Коллекция обновляется</h2>
+      <p style="color:var(--uma-text-muted);">В выбранном разделе пока нет опубликованных моделей.</p>
+    </div>
+    {% endif %}
+  </main>
+</body>
+</html>

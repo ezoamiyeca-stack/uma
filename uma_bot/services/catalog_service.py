@@ -236,9 +236,11 @@ async def add_product_photo(
     *,
     telegram_file_id: Optional[str] = None,
     local_path: Optional[str] = None,
+    image_data: Optional[bytes] = None,
+    content_type: Optional[str] = None,
 ) -> ProductPhoto:
-    if not telegram_file_id and not local_path:
-        raise ValueError("Необходимо указать telegram_file_id или local_path.")
+    if not telegram_file_id and not local_path and not image_data:
+        raise ValueError("Необходимо указать фотографию товара.")
     max_order = await session.scalar(
         select(func.coalesce(func.max(ProductPhoto.sort_order), -1)).where(
             ProductPhoto.product_id == product_id
@@ -248,6 +250,8 @@ async def add_product_photo(
         product_id=product_id,
         telegram_file_id=telegram_file_id,
         local_path=local_path,
+        image_data=image_data,
+        content_type=content_type,
         sort_order=(max_order or 0) + 1,
     )
     session.add(photo)

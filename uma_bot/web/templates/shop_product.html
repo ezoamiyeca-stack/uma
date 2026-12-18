@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ product.name }} — UMA Men's Fashion</title>
+  <link rel="stylesheet" href="/static/uma.css" />
+  <style>
+    body { background: var(--uma-white); color: var(--uma-navy); }
+    .shop-nav {
+      background: var(--uma-navy); color: var(--uma-white); padding: 18px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .shop-brand { font-size: 24px; font-weight: 800; letter-spacing: 0.28em; color: var(--uma-white); }
+    .shop-sub { font-size: 10px; letter-spacing: 0.18em; color: var(--uma-teal); text-transform: uppercase; }
+    .detail-wrap {
+      max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px;
+      display: grid; grid-template-columns: minmax(300px, 1.05fr) 1fr; gap: 40px; align-items: start;
+    }
+    @media (max-width: 820px) { .detail-wrap { grid-template-columns: 1fr; } }
+    .gallery-main {
+      width: 100%; aspect-ratio: 3 / 4; background: var(--uma-surface);
+      border: 1px solid var(--uma-border); border-radius: 6px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .gallery-main img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .gallery-thumbs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .gallery-thumbs img {
+      width: 72px; height: 90px; object-fit: cover; border-radius: 4px;
+      border: 2px solid transparent; cursor: pointer; opacity: 0.78; transition: all 0.15s;
+    }
+    .gallery-thumbs img.active, .gallery-thumbs img:hover {
+      border-color: var(--uma-teal); opacity: 1;
+    }
+    .chip-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .chip {
+      padding: 8px 14px; border: 1px solid var(--uma-border); border-radius: 4px;
+      background: var(--uma-white); color: var(--uma-navy); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .chip.selected { background: var(--uma-navy); color: var(--uma-white); border-color: var(--uma-navy); }
+    .chip.oos { opacity: 0.45; text-decoration: line-through; }
+    .spec-box {
+      margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--uma-border);
+      display: flex; flex-direction: column; gap: 10px; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header class="shop-nav">
+    <a href="/shop">
+      <div class="shop-brand">UMA</div>
+      <div class="shop-sub">STYLE IS A STATEMENT.</div>
+    </a>
+    <a href="/shop" class="btn btn-outline btn-sm">← В каталог</a>
+  </header>
+
+  <main class="detail-wrap">
+    <div>
+      <div class="gallery-main">
+        {% if product.photos %}
+        <img id="main-photo" src="/photos/{{ product.photos[0].id }}" alt="{{ product.name }}" />
+        {% else %}
+        <div style="text-align:center; color:var(--uma-text-muted); letter-spacing:0.14em;">
+          <div style="font-size:28px; font-weight:800; color:var(--uma-navy);">UMA</div>
+          <div style="font-size:12px; margin-top:6px;">ФОТО ТОВАРА ГОТОВИТСЯ</div>
+        </div>
+        {% endif %}
+      </div>
+      {% if product.photos|length > 1 %}
+      <div class="gallery-thumbs">
+        {% for ph in product.photos %}
+        <img src="/photos/{{ ph.id }}" alt="{{ product.name }} {{ loop.index }}" class="{{ 'active' if loop.first else '' }}" onclick="selectPhoto(this, '/photos/{{ ph.id }}')" />
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <div style="font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--uma-text-muted); margin-bottom:6px;">
+        {{ product.category.name_ru if product.category else 'UMA' }} · Артикул: <code>{{ product.sku }}</code>
+      </div>
+      <h1 style="font-size:28px; font-weight:800; color:var(--uma-navy); margin-bottom:14px;">{{ product.name }}</h1>
+
+      <div style="font-size:24px; font-weight:800; color:var(--uma-navy); margin-bottom:20px;">
+        {% if product.has_discount %}
+        {{ "{:,.0f}".format(product.discount_price).replace(",", " ") }} {{ currency }}
+        <s style="font-size:16px; font-weight:400; color:var(--uma-text-muted); margin-left:8px;">{{ "{:,.0f}".format(product.price).replace(",", " ") }} {{ currency }}</s>
+        <span class="badge badge-teal" style="margin-left:8px;">-{{ product.discount_percent }}%</span>
+        {% else %}
+        {{ "{:,.0f}".format(product.price).replace(",", " ") }} {{ currency }}
+        {% endif %}
+      </div>
+
+      {% if colors %}
+      <div style="margin-bottom:18px;">
+        <label>Цвет</label>
+        <div class="chip-group" id="color-chips">
+          {% for c in colors %}
+          <button type="button" class="chip {{ 'selected' if loop.first else '' }}" data-color="{{ c }}" onclick="pickColor(this)">{{ c }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if sizes %}
+      <div style="margin-bottom:18px;">
+        <label>Размер</label>
+        <div class="chip-group" id="size-chips">
+          {% for sz in sizes %}
+          <button type="button" class="chip {{ 'selected' if loop.first else '' }}" data-size="{{ sz }}" onclick="pickSize(this)">{{ sz }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div id="stock-status" style="font-size:14px; font-weight:600; margin-bottom:20px; color:var(--uma-teal);"></div>
+
+      {% if bot_username %}
+      <a href="https://t.me/{{ bot_username }}?start=prod_{{ product.id }}" target="_blank" class="btn btn-primary" style="width:100%; padding:14px 20px; font-size:14px;">
+        Оформить заказ в Telegram-боте UMA
+      </a>
+      {% endif %}
+
+      <div class="spec-box">
+        {% if product.description %}
+        <div><strong>Описание:</strong><br/>{{ product.description }}</div>
+        {% endif %}
+        {% if product.fabric %}
+        <div><strong>Состав ткани:</strong> {{ product.fabric }}</div>
+        {% endif %}
+        {% if product.care_instructions %}
+        <div><strong>Уход:</strong> {{ product.care_instructions }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const VARIANTS = {{ variants_json | safe }};
+    let selectedColor = {{ (colors[0] if colors else '') | tojson }};
+    let selectedSize = {{ (sizes[0] if sizes else '') | tojson }};
+
+    function selectPhoto(el, src) {
+      const main = document.getElementById('main-photo');
+      if (main) main.src = src;
+      document.querySelectorAll('.gallery-thumbs img').forEach(img => img.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function pickColor(btn) {
+      selectedColor = btn.dataset.color;
+      document.querySelectorAll('#color-chips .chip').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      refreshStock();
+    }
+
+    function pickSize(btn) {
+      selectedSize = btn.dataset.size;
+      document.querySelectorAll('#size-chips .chip').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      refreshStock();
+    }
+
+    function refreshStock() {
+      const box = document.getElementById('stock-status');
+      if (!box) return;
+      if (!VARIANTS.length) {
+        box.textContent = 'Наличие уточняйте у менеджера UMA';
+        box.style.color = '#5A6B82';
+        return;
+      }
+      const match = VARIANTS.find(v => v.color === selectedColor && v.size === selectedSize);
+      if (match && match.stock > 0) {
+        box.textContent = `✓ В наличии (${match.stock} шт.) — ${selectedSize} / ${selectedColor}`;
+        box.style.color = '#1c7c7a';
+      } else {
+        box.textContent = `✕ Нет в наличии — ${selectedSize} / ${selectedColor}`;
+        box.style.color = '#C0392B';
+      }
+    }
+    refreshStock();
+  </script>
+</body>
+</html>

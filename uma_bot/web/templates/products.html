@@ -35,8 +35,8 @@
         <input name="discount_price" type="number" step="0.01" min="0" placeholder="199000" />
       </div>
       <div class="form-group">
-        <label>Фото товара</label>
-        <input name="photo" type="file" accept="image/*" />
+        <label>Фото товара (можно выбрать несколько)</label>
+        <input name="photos" type="file" accept="image/*" multiple />
       </div>
     </div>
 
@@ -93,7 +93,7 @@
   <div class="card-title">Все товары ({{ products|length }})</div>
   {% if products %}
   <table>
-    <thead><tr><th>Артикул</th><th>Название</th><th>Категория</th><th>Цвета / Размеры</th><th>Цена</th><th>Остаток</th><th>Статус</th><th></th></tr></thead>
+    <thead><tr><th>Фото</th><th>Артикул</th><th>Название</th><th>Категория</th><th>Цвета / Размеры</th><th>Цена</th><th>Остаток</th><th>Статус</th><th></th></tr></thead>
     <tbody>
       {% for p in products %}
       {% set active_vars = p.variants | selectattr('is_active') | list %}
@@ -101,6 +101,15 @@
       {% set uniq_colors = active_vars | map(attribute='color') | unique | list %}
       {% set uniq_sizes = active_vars | map(attribute='size') | unique | list %}
       <tr>
+        <td>
+          {% if p.photos %}
+          <a href="/shop/product/{{ p.id }}" target="_blank">
+            <img src="/photos/{{ p.photos[0].id }}" alt="{{ p.name }}" class="thumb" />
+          </a>
+          {% else %}
+          <div class="thumb" style="display:flex;align-items:center;justify-content:center;background:var(--uma-surface);color:var(--uma-text-muted);font-size:11px;">Нет фото</div>
+          {% endif %}
+        </td>
         <td><code>{{ p.sku }}</code></td>
         <td><strong>{{ p.name }}</strong></td>
         <td>{{ p.category.name_ru if p.category else "—" }}</td>

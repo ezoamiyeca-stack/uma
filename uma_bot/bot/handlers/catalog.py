@@ -136,13 +136,17 @@ async def _render_product_card_view(
     )
 
     photo = product.photos[safe_idx] if product.photos else None
-    await render_photo_card(
+    sent_msg = await render_photo_card(
         callback,
         caption=caption,
         reply_markup=kb,
         telegram_file_id=photo.telegram_file_id if photo else None,
         local_path=photo.local_path if photo else None,
+        image_data=photo.image_data if photo else None,
     )
+    if photo is not None and not photo.telegram_file_id and sent_msg.photo:
+        photo.telegram_file_id = sent_msg.photo[-1].file_id
+        await session.flush()
 
 
 @router.callback_query(F.data == "menu:catalog")

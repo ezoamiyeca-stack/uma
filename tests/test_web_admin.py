@@ -93,6 +93,44 @@ async def test_web_admin_auth_and_crud(db_manager: DatabaseManager, test_setting
         del_adm = await client.post("/admins/555777999/delete", follow_redirects=False)
         assert del_adm.status_code == 303
 
+        # 6c. Upload a real image, verify DB-backed photo serving & public /shop storefront!
+        import io
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (200, 260), "#142C50").save(buf, format="PNG")
+        img_bytes = buf.getvalue()
+
+        upload_resp = await client.post(
+            f"/products/{prod_id}/photos",
+            files={"photos": ("shirt.png", img_bytes, "image/png")},
+            follow_redirects=False,
+        )
+        assert upload_resp.status_code == 303
+
+        async with db_manager.session() as session:
+            prods_with_photo = await list_products(session, only_visible=False)
+            assert len(prods_with_photo[0].photos) == 1
+            photo_id = prods_with_photo[0].photos[0].id
+            assert prods_with_photo[0].photos[0].image_data is not None
+
+        # Public photo endpoint & public storefront require NO admin login
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as pub_client:
+            photo_res = await pub_client.get(f"/photos/{photo_id}")
+            assert photo_res.status_code == 200
+            assert photo_res.headers["content-type"].startswith("image/")
+            assert len(photo_res.content) > 100
+
+            shop_res = await pub_client.get("/shop")
+            assert shop_res.status_code == 200
+            assert "UMA Tailored Polo" in shop_res.text
+            assert f"/photos/{photo_id}" in shop_res.text
+
+            detail_res = await pub_client.get(f"/shop/product/{prod_id}")
+            assert detail_res.status_code == 200
+            assert f"/photos/{photo_id}" in detail_res.text
+            assert "Тёмно-синий" in detail_res.text
+
         # 7. Create promo code, city, delivery method, payment method & size guide
         assert (
             await client.post(

@@ -72,6 +72,7 @@ async def _render_cart_item_view(
         reply_markup=kb,
         telegram_file_id=item.photo_file_id,
         local_path=item.photo_local_path,
+        image_data=item.photo_image_data,
     )
 
 

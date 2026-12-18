@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from uma_bot.db.base import Base, DatabaseManager
@@ -70,10 +70,24 @@ async def seed_structural_data(session: AsyncSession, owner_ids: Iterable[int] =
     await session.flush()
 
 
+def _apply_safe_column_migrations(sync_conn) -> None:
+    """Idempotently add new columns to existing tables without data loss."""
+    inspector = inspect(sync_conn)
+    if "product_photos" in inspector.get_table_names():
+        existing_cols = {c["name"] for c in inspector.get_columns("product_photos")}
+        dialect = sync_conn.dialect.name
+        blob_type = "BYTEA" if dialect == "postgresql" else "BLOB"
+        if "image_data" not in existing_cols:
+            sync_conn.execute(text(f"ALTER TABLE product_photos ADD COLUMN image_data {blob_type}"))
+        if "content_type" not in existing_cols:
+            sync_conn.execute(text("ALTER TABLE product_photos ADD COLUMN content_type VARCHAR(64)"))
+
+
 async def initialize_database(db_manager: DatabaseManager, owner_ids: Iterable[int] = ()) -> None:
     """Create all tables and ensure structural categories & owners exist."""
     async with db_manager.engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_apply_safe_column_migrations)
 
     async with db_manager.session() as session:
         await seed_structural_data(session, owner_ids=owner_ids)

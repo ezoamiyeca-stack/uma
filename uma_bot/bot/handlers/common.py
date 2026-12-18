@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardMarkup, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, FSInputFile, InlineKeyboardMarkup, Message
 
 
 async def render_text(
@@ -49,11 +49,14 @@ async def render_photo_card(
     reply_markup: Optional[InlineKeyboardMarkup] = None,
     telegram_file_id: Optional[str] = None,
     local_path: Optional[str] = None,
+    image_data: Optional[bytes] = None,
 ) -> Message:
-    """Render a photo card (by file_id or local path), falling back cleanly to text if no photo exists."""
+    """Render a photo card (by file_id, DB bytes, or local path), falling back cleanly to text."""
     photo_input = None
     if telegram_file_id:
         photo_input = telegram_file_id
+    elif image_data:
+        photo_input = BufferedInputFile(image_data, filename="uma_product.jpg")
     elif local_path and Path(local_path).exists():
         photo_input = FSInputFile(local_path)
 

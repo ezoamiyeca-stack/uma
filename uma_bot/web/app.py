@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import json
 import secrets
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -11,20 +13,22 @@ from typing import Optional
 
 from aiogram import Bot
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from PIL import Image, ImageOps
 from sqlalchemy import func, select
 
 from uma_bot.bot.keyboards.customer import customer_ticket_kb
 from uma_bot.config import Settings
 from uma_bot.db.base import DatabaseManager
-from uma_bot.db.models import ORDER_STATUS_LABELS, AdminRole, AdminUser, User
+from uma_bot.db.models import ORDER_STATUS_LABELS, AdminRole, AdminUser, ProductPhoto, User
 from uma_bot.services.analytics_service import build_analytics_report
 from uma_bot.services.backup_service import create_database_backup, list_backups
 from uma_bot.services.catalog_service import (
     add_product_photo,
     create_product,
+    delete_product_photo,
     delete_variant,
     get_product,
     list_categories,
@@ -100,27 +104,177 @@ def create_web_app(
     async def _get_currency(session) -> str:
         return (await get_setting(session, SETTING_CURRENCY_SYMBOL, default=settings.currency_symbol)) or settings.currency_symbol
 
-    async def _save_uploaded_photo(photo: Optional[UploadFile]) -> Optional[str]:
+    bot_username_cache: dict[str, str] = {"username": ""}
+
+    async def _get_bot_username() -> str:
+        if bot_username_cache["username"]:
+            return bot_username_cache["username"]
+        if bot is not None:
+            try:
+                me = await bot.get_me()
+                if me.username:
+                    bot_username_cache["username"] = me.username
+                    return me.username
+            except Exception:
+                pass
+        return ""
+
+    async def _prepare_uploaded_photo(photo: Optional[UploadFile]) -> Optional[tuple[bytes, str, str]]:
+        """Validate, optimize & persist uploaded photo bytes (for DB + local fallback)."""
         if photo is None or not photo.filename:
             return None
         ext = Path(photo.filename).suffix.lower()
         if ext not in ALLOWED_IMAGE_EXTS:
             raise ValueError("Поддерживаются только изображения JPG, PNG и WEBP.")
-        content = await photo.read()
-        if len(content) > 10 * 1024 * 1024:
-            raise ValueError("Размер фото не должен превышать 10 МБ.")
+        raw_bytes = await photo.read()
+        if not raw_bytes:
+            return None
+        if len(raw_bytes) > 12 * 1024 * 1024:
+            raise ValueError("Размер фото не должен превышать 12 МБ.")
+
+        # Normalize orientation & resize oversized images so web & Telegram stay fast
+        content_type = "image/jpeg"
+        optimized = raw_bytes
+        try:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                img = ImageOps.exif_transpose(img)
+                img.thumbnail((1600, 1600))
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                buf = io.BytesIO()
+                img.save(buf, format="JPEG", quality=88, optimize=True)
+                optimized = buf.getvalue()
+                ext = ".jpg"
+                content_type = "image/jpeg"
+        except Exception:
+            if ext == ".png":
+                content_type = "image/png"
+            elif ext == ".webp":
+                content_type = "image/webp"
+
         dest_dir = settings.media_dir / "products"
         dest_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"{secrets.token_hex(12)}{ext}"
-        dest = dest_dir / filename
-        dest.write_bytes(content)
-        return str(dest)
+        dest = dest_dir / f"{secrets.token_hex(12)}{ext}"
+        dest.write_bytes(optimized)
+        return optimized, content_type, str(dest)
 
-    # ─── Healthcheck ─────────────────────────────────────────────────────────
+    # ─── Healthcheck & Public Media ──────────────────────────────────────────
 
     @app.get("/health")
     async def healthcheck():
         return {"status": "ok", "service": "uma-mens-fashion"}
+
+    @app.get("/photos/{photo_id}")
+    async def serve_product_photo(photo_id: int):
+        async with db_manager.session() as session:
+            photo = await session.get(ProductPhoto, photo_id)
+            if photo is None:
+                return Response(status_code=404)
+
+            if photo.image_data:
+                return Response(
+                    content=photo.image_data,
+                    media_type=photo.content_type or "image/jpeg",
+                    headers={"Cache-Control": "public, max-age=86400"},
+                )
+
+            if photo.local_path and Path(photo.local_path).exists():
+                data = Path(photo.local_path).read_bytes()
+                photo.image_data = data
+                photo.content_type = photo.content_type or "image/jpeg"
+                await session.flush()
+                return Response(
+                    content=data,
+                    media_type=photo.content_type,
+                    headers={"Cache-Control": "public, max-age=86400"},
+                )
+
+            if photo.telegram_file_id and bot is not None:
+                try:
+                    tg_file = await bot.get_file(photo.telegram_file_id)
+                    if tg_file.file_path:
+                        buf = io.BytesIO()
+                        await bot.download_file(tg_file.file_path, destination=buf)
+                        data = buf.getvalue()
+                        photo.image_data = data
+                        photo.content_type = "image/jpeg"
+                        await session.flush()
+                        return Response(
+                            content=data,
+                            media_type="image/jpeg",
+                            headers={"Cache-Control": "public, max-age=86400"},
+                        )
+                except Exception:
+                    pass
+
+        return Response(status_code=404)
+
+    # ─── Public Customer Storefront (/shop) ──────────────────────────────────
+
+    @app.get("/shop", response_class=HTMLResponse)
+    async def public_shop(
+        request: Request,
+        category: Optional[int] = None,
+        filter: Optional[str] = None,
+    ):
+        async with db_manager.session() as session:
+            cats = await list_categories(session, only_active=True)
+            prods = await list_products(
+                session,
+                category_id=category,
+                only_visible=True,
+                only_new=(filter == "new"),
+                only_bestsellers=(filter == "bestsellers"),
+                only_sale=(filter == "sale"),
+                limit=100,
+            )
+            currency = await _get_currency(session)
+        bot_username = await _get_bot_username()
+        return templates.TemplateResponse(
+            request,
+            "shop.html",
+            {
+                "categories": cats,
+                "products": prods,
+                "active_cat": category,
+                "active_filter": filter,
+                "currency": currency,
+                "bot_username": bot_username,
+            },
+        )
+
+    @app.get("/shop/product/{product_id}", response_class=HTMLResponse)
+    async def public_shop_product(request: Request, product_id: int):
+        async with db_manager.session() as session:
+            prod = await get_product(session, product_id, include_hidden=False)
+            currency = await _get_currency(session)
+        if prod is None:
+            return RedirectResponse(url="/shop", status_code=303)
+
+        active_vars = [v for v in prod.variants if v.is_active]
+        size_order = ["XS", "S", "M", "L", "XL", "XXL", "ONE SIZE"]
+        colors = sorted({v.color for v in active_vars})
+        sizes = sorted(
+            {v.size for v in active_vars},
+            key=lambda s: size_order.index(s) if s in size_order else 99,
+        )
+        variants_payload = [
+            {"id": v.id, "size": v.size, "color": v.color, "stock": v.stock}
+            for v in active_vars
+        ]
+        bot_username = await _get_bot_username()
+        return templates.TemplateResponse(
+            request,
+            "shop_product.html",
+            {
+                "product": prod,
+                "colors": colors,
+                "sizes": sizes,
+                "variants_json": json.dumps(variants_payload, ensure_ascii=False),
+                "currency": currency,
+                "bot_username": bot_username,
+            },
+        )
 
     # ─── Auth ────────────────────────────────────────────────────────────────
 
@@ -237,11 +391,22 @@ def create_web_app(
         is_bestseller: Optional[str] = Form(None),
         is_sale: Optional[str] = Form(None),
         photo: Optional[UploadFile] = File(None),
+        photos: list[UploadFile] = File(default=[]),
     ):
         if not _is_authenticated(request):
             return _redirect_login()
         try:
-            saved_photo = await _save_uploaded_photo(photo)
+            uploads: list[UploadFile] = []
+            if photo is not None and photo.filename:
+                uploads.append(photo)
+            uploads.extend([p for p in photos if p is not None and p.filename])
+
+            prepared_photos = []
+            for up in uploads:
+                prep = await _prepare_uploaded_photo(up)
+                if prep is not None:
+                    prepared_photos.append(prep)
+
             color_list = [c.strip() for c in colors.split(",") if c.strip()]
             size_list = [s.strip().upper() for s in sizes if s.strip()]
             if color_list and not size_list:
@@ -264,8 +429,14 @@ def create_web_app(
                     is_bestseller=bool(is_bestseller),
                     is_sale=bool(is_sale),
                 )
-                if saved_photo:
-                    await add_product_photo(session, prod.id, local_path=saved_photo)
+                for img_bytes, ctype, local_p in prepared_photos:
+                    await add_product_photo(
+                        session,
+                        prod.id,
+                        local_path=local_p,
+                        image_data=img_bytes,
+                        content_type=ctype,
+                    )
                 for c_name in color_list:
                     for sz in size_list:
                         await upsert_variant(session, prod.id, sz, c_name, max(0, initial_stock))
@@ -399,17 +570,46 @@ def create_web_app(
         return RedirectResponse(url=f"/products/{product_id}?flash=Вариант+удалён", status_code=303)
 
     @app.post("/products/{product_id}/photos")
-    async def product_upload_photo(request: Request, product_id: int, photo: UploadFile = File(...)):
+    async def product_upload_photo(
+        request: Request,
+        product_id: int,
+        photo: Optional[UploadFile] = File(None),
+        photos: list[UploadFile] = File(default=[]),
+    ):
         if not _is_authenticated(request):
             return _redirect_login()
         try:
-            saved = await _save_uploaded_photo(photo)
-            if saved:
-                async with db_manager.session() as session:
-                    await add_product_photo(session, product_id, local_path=saved)
+            uploads: list[UploadFile] = []
+            if photo is not None and photo.filename:
+                uploads.append(photo)
+            uploads.extend([p for p in photos if p is not None and p.filename])
+
+            prepared = []
+            for up in uploads:
+                prep = await _prepare_uploaded_photo(up)
+                if prep is not None:
+                    prepared.append(prep)
+
+            async with db_manager.session() as session:
+                for img_bytes, ctype, local_p in prepared:
+                    await add_product_photo(
+                        session,
+                        product_id,
+                        local_path=local_p,
+                        image_data=img_bytes,
+                        content_type=ctype,
+                    )
             return RedirectResponse(url=f"/products/{product_id}?flash=Фото+загружено", status_code=303)
         except Exception as exc:
             return RedirectResponse(url=f"/products/{product_id}?error={exc}", status_code=303)
+
+    @app.post("/products/{product_id}/photos/{photo_id}/delete")
+    async def product_delete_photo_route(request: Request, product_id: int, photo_id: int):
+        if not _is_authenticated(request):
+            return _redirect_login()
+        async with db_manager.session() as session:
+            await delete_product_photo(session, photo_id)
+        return RedirectResponse(url=f"/products/{product_id}?flash=Фото+удалено", status_code=303)
 
     # ─── Orders ──────────────────────────────────────────────────────────────
 

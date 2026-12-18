@@ -30,6 +30,7 @@ class CartLineView:
     line_total: Decimal
     photo_file_id: Optional[str] = None
     photo_local_path: Optional[str] = None
+    photo_image_data: Optional[bytes] = None
     is_available: bool = True
     availability_issue: Optional[str] = None
 
@@ -265,6 +266,7 @@ async def get_cart_summary(
                 line_total=line_total,
                 photo_file_id=first_photo.telegram_file_id if first_photo else None,
                 photo_local_path=first_photo.local_path if first_photo else None,
+                photo_image_data=first_photo.image_data if first_photo else None,
                 is_available=is_available,
                 availability_issue=issue,
             )
